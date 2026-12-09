@@ -1,7 +1,8 @@
 recursive-exclude ThreatExchange *
 recursive-include ThreatExchange/pdq *.cpp *.h
-include ThreatExchange/pdq/LICENSE.txt
+include ThreatExchange/LICENSE
 recursive-include pdqhash *.py *.pyx *.pyi py.typed
 recursive-exclude pdqhash *.so *.dll *.cpp *.cinclude
 include pdqhash/_version.py
 recursive-include include *.h
+include src/file_hashing.cpp

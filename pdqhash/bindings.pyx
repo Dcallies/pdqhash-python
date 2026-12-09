@@ -4,6 +4,9 @@
 
 import numpy as np
 cimport numpy as np
+from libc.stddef cimport size_t
+
+from ._fileio import read_image_file
 
 cdef extern from "patches.h":
     pass
@@ -175,3 +178,43 @@ def compute_dihedral(np.ndarray[np.uint8_t, ndim=3] image):
         hash_to_vector(hashptrFlipPlus1.w),
         hash_to_vector(hashptrFlipMinus1.w)
     ], quality
+
+
+cdef extern from "file_hashing.h" namespace "pdqhash":
+    bint file_io_enabled()
+    size_t max_image_file_bytes()
+    void hash_encoded_image(
+        const unsigned char* data,
+        size_t size,
+        Hash256* hashes,
+        int& quality,
+        bint dihedral
+    ) except +
+
+
+cdef void _hash_file(path, Hash256* hashes, int& quality, bint dihedral) except *:
+    if not file_io_enabled():
+        raise NotImplementedError("Rebuild pdqhash with PDQHASH_ENABLE_FILE_IO=1")
+    cdef bytes data = read_image_file(path, max_image_file_bytes())
+    hash_encoded_image(<const unsigned char*>data, len(data), hashes, quality, dihedral)
+
+
+def compute_file(path):
+    """
+    Hash a JPEG or PNG file with the pinned C++ resize and luma pipeline.
+    """
+    cdef Hash256 hash_value
+    cdef int quality = 0
+    _hash_file(path, &hash_value, quality, False)
+    return hash_to_vector(hash_value.w), quality
+
+
+def compute_dihedral_file(path):
+    """
+    Hash a file in the same dihedral order as compute_dihedral.
+    """
+    cdef Hash256 hashes[8]
+    cdef int quality = 0
+    cdef int index
+    _hash_file(path, hashes, quality, True)
+    return [hash_to_vector(hashes[index].w) for index in range(8)], quality
